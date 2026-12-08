@@ -1,0 +1,55 @@
+networks:
+  monitoring_net:
+    driver: bridge
+
+services:
+  cassandra-db:
+    image: cassandra:latest
+    container_name: cassandra-db
+    ports:
+      - 9042:9042
+      - 7070:7070
+    environment:
+      - CASSANDRA_CLUSTER_NAME=DevelopmentCluster
+      - CASSANDRA_DC=datacenter-development
+      - JVM_EXTRA_OPTS=-javaagent:/usr/share/cassandra/lib/jmx_exporter.jar=7070:/usr/share/cassandra/lib/exporter.yaml
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+      - ./exporter.yaml:/usr/share/cassandra/lib/exporter.yaml
+      - ./jmx_prometheus_javaagent-1.7.0.jar:/usr/share/cassandra/lib/jmx_exporter.jar
+    networks:
+      - monitoring_net
+    healthcheck:
+      test: ["CMD-SHELL", "nodetool status | grep -E '^UN'"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 30s
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - monitoring_net
+    depends_on:
+      cassandra-db:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - 3000:3000
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - monitoring_net
+    depends_on:
+      - prometheus
+
+volumes:
+ cassandra-data:
