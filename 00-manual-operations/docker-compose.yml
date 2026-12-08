@@ -1,0 +1,22 @@
+services:
+  cassandra-db:
+    image: cassandra:latest
+    container_name: cassandra-db
+    ports:
+      - 9042:9042
+    environment:
+      - CASSANDRA_CLUSTER_NAME=DevelopmentCluster
+      - CASSANDRA_DC=datacenter-development
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    networks:
+      - monitoring_net
+    healthcheck:
+      test: ["CMD-SHELL", "nodetool status | grep -E '^UN'"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 30s
+
+volumes:
+ cassandra-data:
